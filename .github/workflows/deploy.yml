@@ -1,19 +1,20 @@
-# Sync from upstream (sveltia/sveltia-cms-auth) daily and deploy to Cloudflare Workers
+# Sync from upstream (sveltia/sveltia-cms-auth) daily and deploy to Cloudflare Workers.
+# The daily run is a workflow_dispatch from a systemd timer on hetzner-01 (05:30 UTC,
+# unit sveltia-cms-auth-deploy, ~/.claude/scripts/gha-dispatch.py), not a `schedule`:
+# GitHub started scheduled runs 10-21 h late in 2026-11/12 and the jobs dashboard
+# flagged the job as not run. Registry: ~/.claude/shared/AUTOMATED_JOBS.md.
 name: Sync & Deploy
 
 on:
   # Deploy on every push to main (including sync merges).
   # Docs-only pushes are exempt: this Worker is shared by every CF Pages project,
-  # so a CLAUDE.md edit should not redeploy it. The daily `schedule` run below is
+  # so a CLAUDE.md edit should not redeploy it. The daily dispatch run is
   # unaffected by paths-ignore, so upstream syncs still deploy as before.
   push:
     branches: [main]
     paths-ignore:
       - 'CLAUDE.md'
-  # Daily sync from upstream
-  schedule:
-    - cron: '30 5 * * *' # 5:30 UTC = 6:30/7:30 CET/CEST
-  # Manual trigger
+  # Daily sync (Hetzner timer, see top) and manual trigger
   workflow_dispatch:
 
 permissions:
@@ -22,14 +23,14 @@ permissions:
 # Serializuje behy, ale zamerne NErusi rozdelany (`cancel-in-progress: false`).
 # Sync job dela rebase na upstream a `git push --force-with-lease`; zabit ho
 # uprostred je horsi nez pockat, a burst pushu tu stejne nehrozi - do repa se
-# tlaci jednou denne cronem.
+# tlaci jednou denne (dispatch z Hetzneru).
 concurrency:
   group: sync-deploy-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   sync:
-    # Only sync on schedule or manual trigger, not on push
+    # Only sync on dispatch (daily timer or manual), not on push
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -69,8 +70,9 @@ jobs:
   deploy:
     # Deploy on push, or after successful sync
     needs: [sync]
-    # Deploy on push (sync skipped), workflow_dispatch (even if sync fails), or after successful scheduled sync
-    if: always() && (github.event_name != 'schedule' || needs.sync.result == 'success')
+    # Deploy on push (sync skipped) or after a successful sync. A dispatch whose sync failed
+    # does not deploy: the run is red either way and there is nothing new to ship.
+    if: always() && (github.event_name == 'push' || needs.sync.result == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -88,7 +90,7 @@ jobs:
 
       # One retry after a pause: the Cloudflare API intermittently answers 5xx
       # (2026-10-12: 504 on POST .../workers/scripts/sveltia-cms-auth/subdomain),
-      # and a failed scheduled run otherwise waits a day or needs a manual dispatch.
+      # and a failed daily run otherwise waits a day or needs a manual dispatch.
       # A real error (bad token, broken code) just fails twice.
       - name: Deploy to Cloudflare Workers
         id: deploy

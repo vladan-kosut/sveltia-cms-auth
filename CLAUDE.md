@@ -27,15 +27,15 @@ pnpm run check        # Lint + format + audit + spellcheck
 
 ## Upstream Sync
 
-- Daily cron (5:30 UTC): fetches `sveltia/sveltia-cms-auth` main, rebases fork commits, force-pushes
+- Daily at 5:30 UTC (`workflow_dispatch` from the `sveltia-cms-auth-deploy` systemd timer on hetzner-01, not a GitHub `schedule`: those ran 10-21 h late in 2026-11/12): fetches `sveltia/sveltia-cms-auth` main, rebases fork commits, force-pushes. Manual run: `systemctl start sveltia-cms-auth-deploy.service` on hetzner-01 (the dashboard sees it); `gh workflow run deploy.yml -R vladan-kosut/sveltia-cms-auth` only when Hetzner is down. A dispatch deploys only after a successful sync.
 - Push after rebase triggers deploy job automatically
 - Fork-specific commits (CLAUDE.md, deploy.yml, dependabot.yml) stay on top via rebase
 
-**`.nvmrc` is upstream's — do not touch it.** It currently reads `v26`, which looks wrong next to the Node 24 the rest of the fleet pins, and a cross-repo sweep will flag it (one did on 2026-08-14). It is not ours: the file is authored by the upstream maintainer and rewritten by the daily sync, and `deploy.yml` — the only workflow here — never reads it (`pnpm/setup` pins `runtime: node@26` itself, like upstream). Editing it buys nothing and costs a conflict with the cron. The Node-24 migration rule in `DevProjekty/CLAUDE.md` applies to the Astro forks, not here.
+**`.nvmrc` is upstream's — do not touch it.** It currently reads `v26`, which looks wrong next to the Node 24 the rest of the fleet pins, and a cross-repo sweep will flag it (one did on 2026-08-14). It is not ours: the file is authored by the upstream maintainer and rewritten by the daily sync, and `deploy.yml` — the only workflow here — never reads it (`pnpm/setup` pins `runtime: node@26` itself, like upstream). Editing it buys nothing and costs a conflict with the daily sync. The Node-24 migration rule in `DevProjekty/CLAUDE.md` applies to the Astro forks, not here.
 
 ### What the force-push means for a local clone
 
-Every time upstream publishes, the cron rewrites the SHAs of our fork commits. A local clone that has not been touched since then keeps the **old** SHAs, so `git status` reports the branch as diverged — typically "N ahead, M behind". **This is expected and no work is at risk.**
+Every time upstream publishes, the daily sync rewrites the SHAs of our fork commits. A local clone that has not been touched since then keeps the **old** SHAs, so `git status` reports the branch as diverged — typically "N ahead, M behind". **This is expected and no work is at risk.**
 
 Do not try to resolve it by pushing, and do not measure it with `git rev-list --left-right --count`; that compares SHAs and will report our own already-published commits as unpushed work. Compare **patches**:
 
