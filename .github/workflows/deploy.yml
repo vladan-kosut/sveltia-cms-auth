@@ -76,8 +76,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # After a sync, check out the rebased main, not github.sha: the sync force-pushes with
+      # GITHUB_TOKEN, and GitHub starts no new run for that push, so github.sha (the commit at
+      # dispatch time) would deploy yesterday's upstream (2026-11-23 rebase went live a day late).
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'push' && github.sha || 'main' }}
 
       # Deliberately the same as upstream's deploy.yml (pnpm-lock.yaml is upstream's
       # lockfile; this fork keeps no lockfile of its own).
