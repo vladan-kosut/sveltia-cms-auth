@@ -28,7 +28,7 @@ pnpm run check        # Lint + format + audit + spellcheck
 ## Upstream Sync
 
 - Daily at 5:30 UTC (`workflow_dispatch` from the `sveltia-cms-auth-deploy` systemd timer on hetzner-01, not a GitHub `schedule`: those ran 10-21 h late in 2026-11/12): fetches `sveltia/sveltia-cms-auth` main, rebases fork commits, force-pushes. Manual run: `systemctl start sveltia-cms-auth-deploy.service` on hetzner-01 (the dashboard sees it); `gh workflow run deploy.yml -R vladan-kosut/sveltia-cms-auth` only when Hetzner is down. A dispatch deploys only after a successful sync.
-- Push after rebase triggers deploy job automatically
+- The sync's force-push (`GITHUB_TOKEN`) does **not** start a new run (GitHub never triggers workflows from `GITHUB_TOKEN` pushes); the deploy job of the same run checks out the rebased `main` and ships it
 - Fork-specific commits (CLAUDE.md, deploy.yml, dependabot.yml) stay on top via rebase
 
 **`.nvmrc` is upstream's — do not touch it.** It currently reads `v26`, which looks wrong next to the Node 24 the rest of the fleet pins, and a cross-repo sweep will flag it (one did on 2026-08-14). It is not ours: the file is authored by the upstream maintainer and rewritten by the daily sync, and `deploy.yml` — the only workflow here — never reads it (`pnpm/setup` pins `runtime: node@26` itself, like upstream). Editing it buys nothing and costs a conflict with the daily sync. The Node-24 migration rule in `DevProjekty/CLAUDE.md` applies to the Astro forks, not here.
